@@ -39,23 +39,21 @@ const queryResolver = async (
     const createdAt = CreatedAtDate + CreatedAtTime;
     const updatedAt = createdAt;
 
-    let { queryPayload } = apiObject.data.apiInfo.query;
+    let { queryPayload } = apiObject.data.apiInfo?.query || {queryPayload : null};
 
     if (typeof queryPayload === "function") {
       queryPayload = await queryPayload(req, decryptedPayload);
     }
     if (!queryPayload) {
-      return;
+      return { results: [] };
     }
     logMessage(["Object Resolver || Query Payload: ", queryPayload, typeof queryPayload])
-    const { queryNature } = apiObject.data.apiInfo.query;
 
     let paramValues = {};
     let results;
     let completeQuery = queryPayload;
     let fields = apiObject?.data?.parameters?.fields;
     let total_count = 0;
-
     if (fields != undefined) {
       if (Array.isArray(fields[0])) {
         fields = fields[0];
@@ -157,7 +155,7 @@ const queryResolver = async (
             );
             results.push(queryResult);
           }
-          connection.release()
+          
         }
       } else {
         // *Condition 2: Key is an array of objects*
@@ -219,7 +217,7 @@ const queryResolver = async (
               );
               results.push(queryResult);
             }
-            connection.release()
+            
           }
         } else {
           // If no array key, proceed with the normal flow
@@ -259,7 +257,7 @@ const queryResolver = async (
               false
             );
           }
-          connection.release()
+          
         }
       }
     }
@@ -288,7 +286,7 @@ const queryResolver = async (
         );
         results = queryResult;
       }
-      connection.release()
+      
     }
 
     const response = {

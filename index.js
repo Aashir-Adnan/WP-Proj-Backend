@@ -10,6 +10,7 @@ const fs = require('fs');
 const { validateFileToken } = require('./Services/Integrations/FileHandling/validateFileToken');
 const sendResponse = require('./Services/SysFunctions/response');
 const { projectDB } = require('./Services/Integrations/Database/projectDb');
+const { executeQuery } = require("./Services/Integrations/Database/queryExecution.js");
 
 const app = express();
 
@@ -51,52 +52,45 @@ async function initializeApp() {
         cb(null, uploadPath);
       },
       filename: function (req, file, cb) {
-        cb(null, Date.now() + '-' + file.originalname);
+        cb(null, Date.now() + '-' + file.originalname.replace(/\s+/g, '-'));
       }
     });
     const upload = multer({ storage });
 
     app.post('/upload', validateFileToken, upload.single('file'), async (req, res) => {
-      if (!req.file) {
-        sendResponse(res, 400, 'No File Uploaded');
-        return;
-      }
+      try {
 
-      const { originalname, mimetype, size, path: filePath } = req.file;
-      const attachmentId = req.attachmentId;
-
-      if (!attachmentId) {
-        sendResponse(res, 400, 'Missing attachment ID');
-        return;
-      }
-
-      const fileExtension = path.extname(originalname);
-      const timestamp = Date.now();
-      const newFileName = `${attachmentId}-${timestamp}${fileExtension}`;
-      const connection = await projectDB();
-      connection.connect((dbErr) => {
-        if (dbErr) {
-          sendResponse(res, 500, 'Database Connection Error');
+        if (!req.file) {
+          sendResponse(res, 400, 'No File Uploaded');
           return;
         }
 
-        const updateSql = `UPDATE attachments 
-                             SET attachment_name = ?, 
-                                 attachment_type = ?, 
-                                 attachment_size = ?, 
-                                 attachment_link = ?
-                             WHERE attachment_id = ?`;
-        const values = [newFileName, mimetype, size, filePath, attachmentId];
+        const { originalname, mimetype, size, path: filePath , filename} = req.file;
+        const attachmentId = req.attachmentId;
 
-        connection.query(updateSql, values, (updateErr, updateResults) => {
-          connection.release();
-          if (updateErr) {
-            sendResponse(res, 400, 'Failed To Upload Attachment Metadata');
-            return;
-          }
-          sendResponse(res, 200, 'File uploaded and metadata updated successfully', { fileName: newFileName, attachment_id: attachmentId });
-        });
-      });
+        if (!attachmentId) {
+          sendResponse(res, 400, 'Missing attachment ID');
+          return;
+        }
+
+        console.log(req.file)
+        const fileExtension = path.extname(originalname);
+        const timestamp = Date.now();
+        const newFileName = `${attachmentId}-${timestamp}${fileExtension}`;
+
+        const updateSql = `UPDATE attachments 
+                      SET attachment_name = ?, 
+                          attachment_type = ?, 
+                          attachment_size = ?, 
+                          attachment_link = ?
+                      WHERE attachment_id = ?`;
+        const values = [newFileName, mimetype, size, filename, attachmentId];
+        await executeQuery(updateSql, values);
+        sendResponse(res, 200, 'File uploaded and metadata updated successfully', { fileName: newFileName, attachment_id: attachmentId });
+      }
+      catch (error) {
+        sendResponse(res, 500, 'Failed To Upload Attachment Metadata');
+      }
     });
 
     app.use('', apiRoutes());

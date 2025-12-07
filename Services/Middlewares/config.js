@@ -18,8 +18,8 @@ const { selectFilter } = require("../../Src/HelperFunctions/PreProcessingFunctio
 const { deepMerge } = require("../SysFunctions/deepObjectCopy");
 
 
-
-
+const path = require("path")
+const fs = require("fs")
 async function execReqProcessFuncs(req, res, decryptedPayload, { config, data, response }) {
     try {
         const reqProcessFuncs = [selectFilter];
@@ -63,18 +63,31 @@ async function getApiObjectHandler(req, res, decryptedPayload, apiObject, payloa
             await LogError(res, 404, "API Object Resolver", "API Object not found", "E50");
             throw new Error("API Object not found");
         }
-        logMessage(["Resolved API Object:", resolved.templateName]);
-        logMessage(["Global Objects Available:", Object.keys(global[resolved?.templateName])]);
-        let merged = deepMerge(global[resolved?.templateName] || {}, resolved);
+
+        const templateName = resolved.templateName || null;
+
+        logMessage(["Resolved API Object:", templateName]);
+
+        const globalTemplate =
+            templateName && global[templateName] && typeof global[templateName] === "object"
+                ? global[templateName]
+                : {};
+
+        logMessage(["Global Objects Available:",
+            templateName ? Object.keys(globalTemplate) : "No template name"]);
+
+        const merged = deepMerge(globalTemplate, resolved);
+
         logMessage(["Merged API Object:", Object.keys(merged)]);
+
         Object.assign(apiObject, merged);
+
         logMessage(["Final API Object in Handler:", Object.keys(apiObject)]);
+
     } catch (error) {
-        throw new Error("getApiObjectHandler")
-        return
+        throw new Error("getApiObjectHandler");
     }
 }
-
 async function handleVersionCheckingHandler(req, res, decryptedPayload, apiObject, payload) {
     try {
         const { platform, data, response: resp, config } = await handleVersionChecking(req, apiObject);
@@ -202,10 +215,10 @@ async function permissionHandler(req, res, decryptedPayload, apiObject, payload)
 async function fileHandlerExecutor(req, res, decryptedPayload, apiObject, payload) {
     try {
         if (apiObject.config?.file) {
-            await fileHandler(req, res, apiObject.config.file);
-            throw new Error("File handler executed (response sent)");
+            decryptedPayload.fileHandler = await fileHandler(req, res, apiObject.config.file);
         }
     } catch (error) {
+        logMessage([error])
         throw new Error("fileHandlerExecutor")
         return
     }
@@ -227,6 +240,7 @@ async function queryResolverHandler(req, res, decryptedPayload, apiObject, paylo
         const queryResolverOutput = await queryResolver(req, decryptedPayload, apiObject);
         decryptedPayload.queryResolverOutput = queryResolverOutput.results;
     } catch (error) {
+        logMessage([error])
         throw new Error("queryResolverHandler")
         return
     }
@@ -238,8 +252,8 @@ async function queryResolverHandler(req, res, decryptedPayload, apiObject, paylo
 async function preProcessHandler(req, res, decryptedPayload, apiObject, payload) {
     try {
         let { data } = apiObject;
-        if (data.apiInfo?.preProcessFunctions?.length > 0) {
-            for (let util of data.apiInfo.preProcessFunctions)
+        if (data.apiInfo?.preProcessFunction?.length > 0) {
+            for (let util of data.apiInfo.preProcessFunction)
                 decryptedPayload[util.name] = await util(req, decryptedPayload)
         }
     }
@@ -275,6 +289,27 @@ async function responseSender(req, res, decryptedPayload, apiObject, payload) {
         if (decryptedPayload.updatedToken) {
             payload.accessToken = decryptedPayload.updatedToken;
         }
+        if (apiObject.config?.file?.download){
+            const filePath = path.resolve('Uploads', '1765106319145-Cat-Gallerty.png');
+            console.log("FilePath: ", filePath);
+            res.setHeader('Content-Disposition', `attachment; filename="${path.basename(filePath)}"`);
+            res.setHeader('Content-Type', 'application/octet-stream');
+
+            const fileStream = fs.createReadStream(filePath);
+            fileStream.pipe(res);
+
+            fileStream.on('error', (err) => {
+                console.error("File stream error:", err);
+                if (!res.headersSent) res.status(500).json({ error: "File send failed" });
+            });
+
+            fileStream.on('end', () => {
+                console.log("File sent successfully");
+            });
+        }
+        else if (apiObject.config?.file?.upload){
+            payload.uploadUrl = decryptedPayload.fileHandler.uploadUrl
+        }
         if (apiObject.config?.communication?.encryption) {
             const encrypted = encryptObject(payload, decryptedPayload?.encryptionKey);
             await sendResponse(res, 200, "API Hit Successfully", encrypted);
@@ -282,6 +317,7 @@ async function responseSender(req, res, decryptedPayload, apiObject, payload) {
             sendResponse(res, 200, `API Hit Successfully: ${apiObject.response?.successMessage}`, payload || {});
         }
     } catch (error) {
+        logMessage([error])
         throw new Error("responseSender")
         return
     }

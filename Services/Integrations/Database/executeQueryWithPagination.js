@@ -139,9 +139,9 @@ async function executeQueryWithPagination(req,  query, values, connection = null
 
         if (!hasWhereClause) {
             if (filterConditionsOr) {
-                conditionalQuery += " WHERE" + filterConditionsOr.slice(4); // Remove leading " OR"
+                conditionalQuery += " WHERE " + filterConditionsOr.slice(4); // Remove leading " OR"
             } else if (filterConditionsAnd) {
-                conditionalQuery += " WHERE" + filterConditionsAnd.slice(5); // Remove leading " AND"
+                conditionalQuery += " WHERE " + filterConditionsAnd.slice(5); // Remove leading " AND"
             }
         } else {
             if (filterConditionsOr){

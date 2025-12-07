@@ -1,7 +1,5 @@
-/* CRUD Objects for table: ratings */
-      
-      const parameters = require('./CRUD_parameters');
-      global.CrudRatings_object = {
+
+      global.CrudRatingLogs_object = {
         versions: {
           versionData: [
             {
@@ -19,10 +17,7 @@
                             pagination: true,
                           },
                           communication: {
-                            encryption: {
-                              platformEncryption: true,
-                              accessToken: true
-                            },
+                            encryption: false,
                           },
                           verification: {
                             otp: false,
@@ -32,16 +27,16 @@
                       }
                     ],
                     data: {
-                      parameters: parameters,
+                      parameters: [ ],
                       apiInfo: {
                       
                         query: {
                         queryNature: { Add: "INSERT", Update: "UPDATE", View: "SELECT", Delete: "DELETE", List: "SELECT" },
                           preProcessFunction: [],
                           queryPayload: {
-                            Add: async(req, decryptedPayload) => { return "INSERT INTO ratings (star_count, total_ratings, created_by, updated_by) VALUES ({{ratings_starCount}}, {{ratings_totalRatings}}, {{actionPerformerURDD}}, {{actionPerformerURDD}})"},
+                            Add: async(req, decryptedPayload) => { return `INSERT INTO rating_logs  (user_id, site_id) VALUES (${decryptedPayload.user_id}, ${decryptedPayload.site_id})`},
                             Update: async(req, decryptedPayload) => { return "UPDATE ratings SET star_count = {{ratings_starCount}}, total_ratings = {{ratings_totalRatings}} WHERE rating_id = {{id}}"},
-                            List: async(req, decryptedPayload) => { return "SELECT COUNT(*) OVER () AS table_count, ratings.rating_id as ratings_id, ratings.rating_id as id, ratings.rating_id as ratings_ratingId,ratings.star_count as ratings_starCount,ratings.total_ratings as ratings_totalRatings FROM ratings  Where ratings.status != 'inactive' "},
+                            List: async(req, decryptedPayload) => { return `SELECT * FROM rating_logs WHERE user_id = ${req.query.user_id} AND site_id = ${req.query.site_id}`},
                             View: async(req, decryptedPayload) => { return "SELECT ratings.rating_id as ratings_id, ratings.rating_id as id, ratings.rating_id as ratings_ratingId,ratings.star_count as ratings_starCount,ratings.total_ratings as ratings_totalRatings FROM ratings  WHERE rating_id = {{id}} OR rating_id IS NULL"},
                             Delete: async(req, decryptedPayload) => { return"UPDATE ratings SET status = 'inactive' WHERE rating_id = {{id}}"},           
                             database: "mainDb"
@@ -58,7 +53,7 @@
                       },
                       requestMetaData: {
                         requestMethod: { Add: "POST", View: "GET", Update: "PUT", Delete: "DELETE", List: "GET" },
-                        permission: { Add: "add_ratings", View: "view_ratings", Update: "update_ratings", Delete: "delete_ratings", List: "list_ratings" },
+                        permission: false,
                         providedPermissions: false,
                         pagination: { pageSize: 10 },
                       },
@@ -74,4 +69,4 @@
           ],
         },
       };
-      module.exports = {CrudRatings_object}
+      module.exports = {CrudRatingLogs_object}

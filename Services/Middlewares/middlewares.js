@@ -51,8 +51,8 @@ const middlewareHandler = async (req, res, next) => {
     next?.();
   } catch (error) {
     logMessage([`------------------------------`]);
-    logMessage(["Middleware Handler Failed:", error.message]);
-    await LogError(res, 500, "Middleware Handler", error.message, "MW_ERR");
+    logMessage(["Middleware Handler Failed:", error]);
+    // await LogError(res, 500, "Middleware Handler", error.message, "MW_ERR");
     logMessage([`------------------------------`]);
     return;
   } finally {

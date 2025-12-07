@@ -10,7 +10,8 @@ class DatabaseFactory {
       user: process.env[`${prefix}USER`],
       password: process.env[`${prefix}PW`],
       database: process.env[`${prefix}DATABASE`],
-      port: process.env[`${prefix}PORT`]
+      port: process.env[`${prefix}PORT`],
+      multipleStatements: 'true'
     };
   }
 
